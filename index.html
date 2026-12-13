@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Grammar Chat" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ChatGPT Grammar Chat</title>
+  <title>Grammar Chat — Free Auto-Correct</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -60,9 +60,10 @@
       font-size: 0.72rem;
       padding: 2px 8px;
       border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--accent);
+      font-weight: 600;
     }
     .header-actions {
       display: flex;
@@ -93,7 +94,7 @@
     }
     .settings-row input, .settings-row select {
       flex: 1;
-      min-width: 160px;
+      min-width: 150px;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
@@ -128,8 +129,8 @@
       margin: auto;
       text-align: center;
       color: var(--muted);
-      max-width: 360px;
-      line-height: 1.5;
+      max-width: 380px;
+      line-height: 1.55;
       font-size: 0.95rem;
     }
     .msg {
@@ -140,7 +141,6 @@
       font-size: 0.97rem;
       white-space: pre-wrap;
       word-wrap: break-word;
-      position: relative;
     }
     .msg.user {
       align-self: flex-end;
@@ -240,7 +240,7 @@
     <header>
       <div class="brand">
         <h1>Grammar Chat</h1>
-        <span id="modelBadge" class="badge">gpt-4o-mini</span>
+        <span id="engineBadge" class="badge">Free Mode</span>
       </div>
       <div class="header-actions">
         <button id="clearBtn" class="btn-sm" type="button">Clear</button>
@@ -250,20 +250,21 @@
 
     <section id="settingsDrawer" class="settings-drawer hidden">
       <div class="settings-row">
-        <input id="apiKeyInput" type="password" placeholder="OpenAI API Key (sk-...)" autocomplete="off" />
-        <select id="modelSelect">
-          <option value="gpt-4o-mini">gpt-4o-mini</option>
-          <option value="gpt-4o">gpt-4o</option>
+        <select id="engineSelect">
+          <option value="free">Free Grammar Fix (No API Key Needed)</option>
+          <option value="openai">ChatGPT (OpenAI API Key)</option>
         </select>
+        <input id="apiKeyInput" type="password" placeholder="OpenAI API Key (optional, sk-...)" autocomplete="off" />
         <button id="saveSettingsBtn" class="save-btn" type="button">Save</button>
       </div>
-      <p class="hint">Your API key is saved only on this device (localStorage) and sent directly to OpenAI.</p>
+      <p class="hint">Free Mode uses LanguageTool (no account or API key required). Switch to ChatGPT anytime if you add an OpenAI key.</p>
     </section>
 
     <main id="chatBox" class="chat-box">
       <div id="emptyState" class="empty-state">
-        Write any sentence below and press <strong>Enter</strong> (or Send).<br />
-        ChatGPT will fix the grammar and automatically copy it to your clipboard.
+        <strong>100% Free — No API Key Needed!</strong><br />
+        Write any sentence below and press <strong>Enter</strong> (or &#8593;).<br />
+        It will fix your grammar and automatically copy it to your clipboard.
       </div>
     </main>
 
@@ -283,26 +284,27 @@
     const settingsBtn = document.getElementById('settingsBtn');
     const clearBtn = document.getElementById('clearBtn');
     const settingsDrawer = document.getElementById('settingsDrawer');
+    const engineSelect = document.getElementById('engineSelect');
     const apiKeyInput = document.getElementById('apiKeyInput');
-    const modelSelect = document.getElementById('modelSelect');
     const saveSettingsBtn = document.getElementById('saveSettingsBtn');
-    const modelBadge = document.getElementById('modelBadge');
+    const engineBadge = document.getElementById('engineBadge');
 
+    engineSelect.value = localStorage.getItem('grammar_engine') || 'free';
     apiKeyInput.value = localStorage.getItem('openai_api_key') || '';
-    modelSelect.value = localStorage.getItem('openai_model') || 'gpt-4o-mini';
-    modelBadge.textContent = modelSelect.value;
-    if (!apiKeyInput.value) {
-      settingsDrawer.classList.remove('hidden');
+
+    function updateBadge() {
+      engineBadge.textContent = engineSelect.value === 'openai' ? 'ChatGPT' : 'Free Mode';
     }
+    updateBadge();
 
     settingsBtn.addEventListener('click', () => {
       settingsDrawer.classList.toggle('hidden');
     });
 
     saveSettingsBtn.addEventListener('click', () => {
+      localStorage.setItem('grammar_engine', engineSelect.value);
       localStorage.setItem('openai_api_key', apiKeyInput.value.trim());
-      localStorage.setItem('openai_model', modelSelect.value);
-      modelBadge.textContent = modelSelect.value;
+      updateBadge();
       settingsDrawer.classList.add('hidden');
     });
 
@@ -363,16 +365,68 @@
       return el;
     }
 
+    async function fixWithLanguageTool(text) {
+      const res = await fetch('https://api.languagetool.org/v2/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ text, language: 'en-US' })
+      });
+      if (!res.ok) {
+        throw new Error('Grammar service returned HTTP ' + res.status);
+      }
+      const data = await res.json();
+      const matches = (data.matches || [])
+        .filter(m => m.replacements && m.replacements.length > 0)
+        .sort((a, b) => b.offset - a.offset);
+
+      let result = text;
+      let lastOffset = Infinity;
+      for (const m of matches) {
+        if (m.offset + m.length <= lastOffset) {
+          result = result.slice(0, m.offset) + m.replacements[0].value + result.slice(m.offset + m.length);
+          lastOffset = m.offset;
+        }
+      }
+      return result;
+    }
+
+    async function fixWithOpenAI(text, apiKey) {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          temperature: 0.1,
+          messages: [
+            {
+              role: 'system',
+              content: 'You are a strict grammar and spelling corrector. Fix any grammatical, spelling, and punctuation errors in the user text while preserving the original meaning, tone, and formatting. Return ONLY the corrected text with no explanations, quotes, or extra commentary.'
+            },
+            { role: 'user', content: text }
+          ]
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message || 'OpenAI API request failed');
+      }
+      return (data.choices?.[0]?.message?.content || '').trim();
+    }
+
     async function handleSend() {
       const text = promptInput.value.trim();
       if (!text) return;
 
+      const engine = engineSelect.value || 'free';
       const apiKey = (apiKeyInput.value || localStorage.getItem('openai_api_key') || '').trim();
-      const model = modelSelect.value || 'gpt-4o-mini';
 
-      if (!apiKey) {
+      if (engine === 'openai' && !apiKey) {
         settingsDrawer.classList.remove('hidden');
-        appendMessage('Please enter your OpenAI API key in Settings above first.', 'error');
+        appendMessage('Please enter your OpenAI API key in Settings, or switch to Free Mode.', 'error');
         return;
       }
 
@@ -385,31 +439,10 @@
       typingEl.querySelector('.msg-footer')?.remove();
 
       try {
-        const res = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiKey
-          },
-          body: JSON.stringify({
-            model,
-            temperature: 0.1,
-            messages: [
-              {
-                role: 'system',
-                content: 'You are a strict grammar and spelling corrector. Fix any grammatical, spelling, and punctuation errors in the user text while preserving the original meaning, tone, and formatting. Return ONLY the corrected text with no explanations, quotes, or extra commentary.'
-              },
-              { role: 'user', content: text }
-            ]
-          })
-        });
+        const corrected = engine === 'openai'
+          ? await fixWithOpenAI(text, apiKey)
+          : await fixWithLanguageTool(text);
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error?.message || 'OpenAI API request failed');
-        }
-
-        const corrected = (data.choices?.[0]?.message?.content || '').trim();
         typingEl.remove();
         const copied = await tryCopy(corrected);
         appendMessage(corrected, 'bot', copied);
