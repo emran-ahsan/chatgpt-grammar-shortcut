@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Grammar Chat" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
-  <title>Grammar Chat — Free Auto-Correct</title>
+  <title>Grammar Chat — AI Auto-Correct</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -20,6 +20,7 @@
       --bot-bg: #1e293b;
       --accent: #10b981;
       --danger: #ef4444;
+      --link: #60a5fa;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -114,8 +115,13 @@
     }
     .hint {
       margin: 0;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       color: var(--muted);
+      line-height: 1.45;
+    }
+    .hint a {
+      color: var(--link);
+      text-decoration: underline;
     }
     .chat-box {
       flex: 1;
@@ -240,7 +246,7 @@
     <header>
       <div class="brand">
         <h1>Grammar Chat</h1>
-        <span id="engineBadge" class="badge">Free Mode</span>
+        <span id="engineBadge" class="badge">Gemini AI</span>
       </div>
       <div class="header-actions">
         <button id="clearBtn" class="btn-sm" type="button">Clear</button>
@@ -251,20 +257,23 @@
     <section id="settingsDrawer" class="settings-drawer hidden">
       <div class="settings-row">
         <select id="engineSelect">
-          <option value="free">Free Grammar Fix (No API Key Needed)</option>
+          <option value="gemini">Google Gemini (Free API Key)</option>
           <option value="openai">ChatGPT (OpenAI API Key)</option>
         </select>
-        <input id="apiKeyInput" type="password" placeholder="OpenAI API Key (optional, sk-...)" autocomplete="off" />
+        <input id="apiKeyInput" type="password" placeholder="Paste your Gemini API key (AIza...)" autocomplete="off" />
         <button id="saveSettingsBtn" class="save-btn" type="button">Save</button>
       </div>
-      <p class="hint">Free Mode uses LanguageTool (no account or API key required). Switch to ChatGPT anytime if you add an OpenAI key.</p>
+      <p class="hint">
+        Get a <strong>100% free</strong> Gemini API key (no credit card):
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
+        Your key is saved only on this device.
+      </p>
     </section>
 
     <main id="chatBox" class="chat-box">
       <div id="emptyState" class="empty-state">
-        <strong>100% Free — No API Key Needed!</strong><br />
         Write any sentence below and press <strong>Enter</strong> (or &#8593;).<br />
-        It will fix your grammar and automatically copy it to your clipboard.
+        AI will fix all grammar errors and automatically copy the corrected sentence to your clipboard.
       </div>
     </main>
 
@@ -289,21 +298,39 @@
     const saveSettingsBtn = document.getElementById('saveSettingsBtn');
     const engineBadge = document.getElementById('engineBadge');
 
-    engineSelect.value = localStorage.getItem('grammar_engine') || 'free';
-    apiKeyInput.value = localStorage.getItem('openai_api_key') || '';
+    const SYSTEM_PROMPT = 'You are a strict grammar and spelling corrector. Fix any grammatical, spelling, and punctuation errors in the user text while preserving the original meaning, tone, and formatting. Return ONLY the corrected text with no explanations, quotes, or extra commentary.';
+
+    const savedEngine = localStorage.getItem('ai_engine');
+    engineSelect.value = (savedEngine === 'openai' || savedEngine === 'gemini') ? savedEngine : 'gemini';
+
+    function loadKeyForEngine() {
+      const keyName = engineSelect.value === 'openai' ? 'openai_api_key' : 'gemini_api_key';
+      apiKeyInput.value = localStorage.getItem(keyName) || '';
+      apiKeyInput.placeholder = engineSelect.value === 'openai'
+        ? 'Paste your OpenAI API key (sk-...)'
+        : 'Paste your Gemini API key (AIza...)';
+    }
 
     function updateBadge() {
-      engineBadge.textContent = engineSelect.value === 'openai' ? 'ChatGPT' : 'Free Mode';
+      engineBadge.textContent = engineSelect.value === 'openai' ? 'ChatGPT' : 'Gemini AI';
     }
+
+    loadKeyForEngine();
     updateBadge();
+    if (!apiKeyInput.value) {
+      settingsDrawer.classList.remove('hidden');
+    }
+
+    engineSelect.addEventListener('change', loadKeyForEngine);
 
     settingsBtn.addEventListener('click', () => {
       settingsDrawer.classList.toggle('hidden');
     });
 
     saveSettingsBtn.addEventListener('click', () => {
-      localStorage.setItem('grammar_engine', engineSelect.value);
-      localStorage.setItem('openai_api_key', apiKeyInput.value.trim());
+      const keyName = engineSelect.value === 'openai' ? 'openai_api_key' : 'gemini_api_key';
+      localStorage.setItem('ai_engine', engineSelect.value);
+      localStorage.setItem(keyName, apiKeyInput.value.trim());
       updateBadge();
       settingsDrawer.classList.add('hidden');
     });
@@ -365,29 +392,36 @@
       return el;
     }
 
-    async function fixWithLanguageTool(text) {
-      const res = await fetch('https://api.languagetool.org/v2/check', {
+    async function fixWithGemini(text, apiKey) {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ text, language: 'en-US' })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: SYSTEM_PROMPT }]
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text }]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.1
+          }
+        })
       });
-      if (!res.ok) {
-        throw new Error('Grammar service returned HTTP ' + res.status);
-      }
-      const data = await res.json();
-      const matches = (data.matches || [])
-        .filter(m => m.replacements && m.replacements.length > 0)
-        .sort((a, b) => b.offset - a.offset);
 
-      let result = text;
-      let lastOffset = Infinity;
-      for (const m of matches) {
-        if (m.offset + m.length <= lastOffset) {
-          result = result.slice(0, m.offset) + m.replacements[0].value + result.slice(m.offset + m.length);
-          lastOffset = m.offset;
-        }
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message || 'Gemini API request failed');
       }
-      return result;
+      const out = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!out) {
+        throw new Error('Empty response from Gemini.');
+      }
+      return out.trim();
     }
 
     async function fixWithOpenAI(text, apiKey) {
@@ -401,10 +435,7 @@
           model: 'gpt-4o-mini',
           temperature: 0.1,
           messages: [
-            {
-              role: 'system',
-              content: 'You are a strict grammar and spelling corrector. Fix any grammatical, spelling, and punctuation errors in the user text while preserving the original meaning, tone, and formatting. Return ONLY the corrected text with no explanations, quotes, or extra commentary.'
-            },
+            { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: text }
           ]
         })
@@ -421,12 +452,18 @@
       const text = promptInput.value.trim();
       if (!text) return;
 
-      const engine = engineSelect.value || 'free';
-      const apiKey = (apiKeyInput.value || localStorage.getItem('openai_api_key') || '').trim();
+      const engine = engineSelect.value || 'gemini';
+      const keyName = engine === 'openai' ? 'openai_api_key' : 'gemini_api_key';
+      const apiKey = (apiKeyInput.value || localStorage.getItem(keyName) || '').trim();
 
-      if (engine === 'openai' && !apiKey) {
+      if (!apiKey) {
         settingsDrawer.classList.remove('hidden');
-        appendMessage('Please enter your OpenAI API key in Settings, or switch to Free Mode.', 'error');
+        appendMessage(
+          engine === 'openai'
+            ? 'Please enter your OpenAI API key in Settings above.'
+            : 'Please paste your free Gemini API key in Settings above (get one at aistudio.google.com/apikey).',
+          'error'
+        );
         return;
       }
 
@@ -441,7 +478,7 @@
       try {
         const corrected = engine === 'openai'
           ? await fixWithOpenAI(text, apiKey)
-          : await fixWithLanguageTool(text);
+          : await fixWithGemini(text, apiKey);
 
         typingEl.remove();
         const copied = await tryCopy(corrected);
