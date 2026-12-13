@@ -1,0 +1,7 @@
+{
+  "apiKey": "",
+  "model": "gpt-4o-mini",
+  "hotkey": "Ctrl+Alt+G",
+  "autoCopySelection": true,
+  "autoPaste": false
+}

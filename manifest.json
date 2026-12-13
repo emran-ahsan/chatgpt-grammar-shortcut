@@ -1,0 +1,9 @@
+{
+  "name": "ChatGPT Grammar Fix",
+  "short_name": "Grammar Fix",
+  "description": "Auto-correct grammatical errors with ChatGPT and copy to clipboard.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a"
+}

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Grammar Fix" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>ChatGPT Grammar Fix</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --secondary: #3b82f6;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-top: 12px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0;
+      font-weight: 700;
+    }
+    .icon-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    textarea, input, select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea {
+      min-height: 130px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    textarea:focus, input:focus {
+      border-color: var(--accent);
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary { background: var(--accent); }
+    .btn-primary:active { background: var(--accent-hover); }
+    .btn-secondary { background: var(--secondary); }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .status {
+      font-size: 0.88rem;
+      min-height: 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .status.ok { color: var(--accent); font-weight: 600; }
+    .status.err { color: var(--danger); font-weight: 600; }
+    .hidden { display: none; }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>ChatGPT Grammar Fix</h1>
+      <button id="toggleSettings" class="icon-btn" type="button">Settings</button>
+    </header>
+
+    <section id="settingsPanel" class="card hidden">
+      <div>
+        <label for="apiKey">OpenAI API Key (saved only on this device)</label>
+        <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" />
+      </div>
+      <div>
+        <label for="model">Model</label>
+        <select id="model">
+          <option value="gpt-4o-mini">gpt-4o-mini (Fast &amp; Recommended)</option>
+          <option value="gpt-4o">gpt-4o</option>
+        </select>
+      </div>
+      <button id="saveSettings" class="btn btn-secondary" type="button">Save Settings</button>
+      <p class="hint">Your API key is stored in your browser's localStorage and sent directly to api.openai.com.</p>
+    </section>
+
+    <section class="card">
+      <label for="inputText">Your Sentence / Text <span style="font-weight:400;opacity:0.75">(Ctrl+Enter to Fix &amp; Copy)</span></label>
+      <textarea id="inputText" placeholder="Paste or type text with grammar errors..."></textarea>
+      <div class="row">
+        <button id="pasteFixBtn" class="btn btn-secondary" type="button">Paste &amp; Fix</button>
+        <button id="fixBtn" class="btn btn-primary" type="button">Fix &amp; Copy</button>
+      </div>
+    </section>
+
+    <div id="status" class="status"></div>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label for="outputText">Corrected Text (Auto-Copied)</label>
+        <button id="copyAgainBtn" class="icon-btn" type="button">Copy</button>
+      </div>
+      <textarea id="outputText" readonly placeholder="Corrected text will appear here..."></textarea>
+    </section>
+  </main>
+
+  <script>
+    const apiKeyInput = document.getElementById('apiKey');
+    const modelSelect = document.getElementById('model');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const toggleSettingsBtn = document.getElementById('toggleSettings');
+    const saveSettingsBtn = document.getElementById('saveSettings');
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const pasteFixBtn = document.getElementById('pasteFixBtn');
+    const fixBtn = document.getElementById('fixBtn');
+    const copyAgainBtn = document.getElementById('copyAgainBtn');
+    const statusEl = document.getElementById('status');
+
+    function setStatus(msg, type = '') {
+      statusEl.textContent = msg;
+      statusEl.className = 'status' + (type ? ' ' + type : '');
+    }
+
+    // Load saved settings
+    apiKeyInput.value = localStorage.getItem('openai_api_key') || '';
+    modelSelect.value = localStorage.getItem('openai_model') || 'gpt-4o-mini';
+    if (!apiKeyInput.value) {
+      settingsPanel.classList.remove('hidden');
+    }
+
+    toggleSettingsBtn.addEventListener('click', () => {
+      settingsPanel.classList.toggle('hidden');
+    });
+
+    saveSettingsBtn.addEventListener('click', () => {
+      localStorage.setItem('openai_api_key', apiKeyInput.value.trim());
+      localStorage.setItem('openai_model', modelSelect.value);
+      settingsPanel.classList.add('hidden');
+      setStatus('Settings saved on this device.', 'ok');
+    });
+
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        outputText.select();
+        return document.execCommand('copy');
+      }
+    }
+
+    async function fixGrammar(text) {
+      const apiKey = (apiKeyInput.value || localStorage.getItem('openai_api_key') || '').trim();
+      const model = modelSelect.value || 'gpt-4o-mini';
+
+      if (!apiKey) {
+        settingsPanel.classList.remove('hidden');
+        setStatus('Please enter your OpenAI API key in Settings.', 'err');
+        return;
+      }
+      if (!text.trim()) {
+        setStatus('Please enter or paste some text first.', 'err');
+        return;
+      }
+
+      fixBtn.disabled = true;
+      pasteFixBtn.disabled = true;
+      setStatus('Fixing grammar with ChatGPT...');
+
+      try {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.1,
+            messages: [
+              {
+                role: 'system',
+                content: 'You are a strict grammar and spelling corrector. Fix any grammatical, spelling, and punctuation errors in the user text while preserving the original meaning, tone, and formatting. Return ONLY the corrected text with no explanations, quotes, or extra commentary.'
+              },
+              { role: 'user', content: text }
+            ]
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error?.message || 'OpenAI API request failed');
+        }
+
+        const corrected = (data.choices?.[0]?.message?.content || '').trim();
+        outputText.value = corrected;
+
+        const copied = await copyToClipboard(corrected);
+        setStatus(
+          copied ? 'Fixed & copied to clipboard!' : 'Fixed! Tap Copy if Safari blocked auto-copy.',
+          copied ? 'ok' : ''
+        );
+      } catch (err) {
+        setStatus('Error: ' + err.message, 'err');
+      } finally {
+        fixBtn.disabled = false;
+        pasteFixBtn.disabled = false;
+      }
+    }
+
+    fixBtn.addEventListener('click', () => fixGrammar(inputText.value));
+
+    inputText.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        fixGrammar(inputText.value);
+      }
+    });
+
+    pasteFixBtn.addEventListener('click', async () => {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (!clip.trim()) {
+          setStatus('Clipboard is empty.', 'err');
+          return;
+        }
+        inputText.value = clip;
+        await fixGrammar(clip);
+      } catch {
+        setStatus('Tap inside the box and paste manually (iOS blocked clipboard read).', 'err');
+      }
+    });
+
+    copyAgainBtn.addEventListener('click', async () => {
+      if (!outputText.value) return;
+      const ok = await copyToClipboard(outputText.value);
+      setStatus(ok ? 'Copied to clipboard!' : 'Could not copy automatically.', ok ? 'ok' : 'err');
+    });
+  </script>
+</body>
+</html>
