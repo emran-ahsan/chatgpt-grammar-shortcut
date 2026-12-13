@@ -2,246 +2,387 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Grammar Fix" />
+  <meta name="apple-mobile-web-app-title" content="Grammar Chat" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="./manifest.json" />
-  <title>ChatGPT Grammar Fix</title>
+  <title>ChatGPT Grammar Chat</title>
   <style>
     :root {
       --bg: #0f172a;
-      --card: #1e293b;
+      --surface: #1e293b;
       --border: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
+      --user-bg: #2563eb;
+      --bot-bg: #1e293b;
       --accent: #10b981;
-      --accent-hover: #059669;
-      --secondary: #3b82f6;
       --danger: #ef4444;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 0;
+      height: 100%;
       background: var(--bg);
       color: var(--text);
-      padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .app {
-      width: 100%;
-      max-width: 540px;
+    .layout {
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      padding-top: 12px;
+      height: 100dvh;
+      max-width: 760px;
+      margin: 0 auto;
     }
     header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
     }
-    h1 {
-      font-size: 1.25rem;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand h1 {
       margin: 0;
+      font-size: 1.05rem;
       font-weight: 700;
     }
-    .icon-btn {
-      background: var(--card);
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-sm {
+      background: var(--surface);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.85rem;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
       cursor: pointer;
     }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
+    .settings-drawer {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    label {
-      font-size: 0.82rem;
-      color: var(--muted);
-      font-weight: 600;
+    .settings-drawer.hidden { display: none; }
+    .settings-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    textarea, input, select {
-      width: 100%;
+    .settings-row input, .settings-row select {
+      flex: 1;
+      min-width: 160px;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      font-size: 1rem;
-      font-family: inherit;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
       outline: none;
     }
-    textarea {
-      min-height: 130px;
-      resize: vertical;
-      line-height: 1.45;
-    }
-    textarea:focus, input:focus {
-      border-color: var(--accent);
-    }
-    .row {
-      display: flex;
-      gap: 10px;
-    }
-    .btn {
-      flex: 1;
+    .save-btn {
+      background: var(--accent);
+      color: #fff;
       border: none;
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 1rem;
+      border-radius: 8px;
+      padding: 9px 14px;
       font-weight: 600;
       cursor: pointer;
-      color: #fff;
-      transition: opacity 0.15s;
     }
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .btn-primary { background: var(--accent); }
-    .btn-primary:active { background: var(--accent-hover); }
-    .btn-secondary { background: var(--secondary); }
-    .btn-ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .status {
-      font-size: 0.88rem;
-      min-height: 20px;
-      color: var(--muted);
-      text-align: center;
-    }
-    .status.ok { color: var(--accent); font-weight: 600; }
-    .status.err { color: var(--danger); font-weight: 600; }
-    .hidden { display: none; }
     .hint {
-      font-size: 0.78rem;
-      color: var(--muted);
-      line-height: 1.4;
       margin: 0;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 360px;
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 11px 14px;
+      border-radius: 16px;
+      line-height: 1.45;
+      font-size: 0.97rem;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      position: relative;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user-bg);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bot-bg);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error {
+      align-self: flex-start;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid var(--danger);
+      color: #fecaca;
+    }
+    .msg-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .copied-tag {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .copy-btn {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 0.74rem;
+      cursor: pointer;
+    }
+    .composer {
+      padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .composer-inner {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 10px;
+    }
+    .composer-inner:focus-within {
+      border-color: var(--accent);
+    }
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 1.4;
+      resize: none;
+      max-height: 140px;
+      outline: none;
+      padding: 4px;
+    }
+    .send-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      width: 38px;
+      height: 38px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .send-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
   </style>
 </head>
 <body>
-  <main class="app">
+  <div class="layout">
     <header>
-      <h1>ChatGPT Grammar Fix</h1>
-      <button id="toggleSettings" class="icon-btn" type="button">Settings</button>
+      <div class="brand">
+        <h1>Grammar Chat</h1>
+        <span id="modelBadge" class="badge">gpt-4o-mini</span>
+      </div>
+      <div class="header-actions">
+        <button id="clearBtn" class="btn-sm" type="button">Clear</button>
+        <button id="settingsBtn" class="btn-sm" type="button">Settings</button>
+      </div>
     </header>
 
-    <section id="settingsPanel" class="card hidden">
-      <div>
-        <label for="apiKey">OpenAI API Key (saved only on this device)</label>
-        <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" />
-      </div>
-      <div>
-        <label for="model">Model</label>
-        <select id="model">
-          <option value="gpt-4o-mini">gpt-4o-mini (Fast &amp; Recommended)</option>
+    <section id="settingsDrawer" class="settings-drawer hidden">
+      <div class="settings-row">
+        <input id="apiKeyInput" type="password" placeholder="OpenAI API Key (sk-...)" autocomplete="off" />
+        <select id="modelSelect">
+          <option value="gpt-4o-mini">gpt-4o-mini</option>
           <option value="gpt-4o">gpt-4o</option>
         </select>
+        <button id="saveSettingsBtn" class="save-btn" type="button">Save</button>
       </div>
-      <button id="saveSettings" class="btn btn-secondary" type="button">Save Settings</button>
-      <p class="hint">Your API key is stored in your browser's localStorage and sent directly to api.openai.com.</p>
+      <p class="hint">Your API key is saved only on this device (localStorage) and sent directly to OpenAI.</p>
     </section>
 
-    <section class="card">
-      <label for="inputText">Your Sentence / Text <span style="font-weight:400;opacity:0.75">(Ctrl+Enter to Fix &amp; Copy)</span></label>
-      <textarea id="inputText" placeholder="Paste or type text with grammar errors..."></textarea>
-      <div class="row">
-        <button id="pasteFixBtn" class="btn btn-secondary" type="button">Paste &amp; Fix</button>
-        <button id="fixBtn" class="btn btn-primary" type="button">Fix &amp; Copy</button>
+    <main id="chatBox" class="chat-box">
+      <div id="emptyState" class="empty-state">
+        Write any sentence below and press <strong>Enter</strong> (or Send).<br />
+        ChatGPT will fix the grammar and automatically copy it to your clipboard.
       </div>
-    </section>
+    </main>
 
-    <div id="status" class="status"></div>
-
-    <section class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <label for="outputText">Corrected Text (Auto-Copied)</label>
-        <button id="copyAgainBtn" class="icon-btn" type="button">Copy</button>
+    <footer class="composer">
+      <div class="composer-inner">
+        <textarea id="promptInput" rows="1" placeholder="Write a sentence to fix grammar..."></textarea>
+        <button id="sendBtn" class="send-btn" type="button" title="Fix & Copy">&#8593;</button>
       </div>
-      <textarea id="outputText" readonly placeholder="Corrected text will appear here..."></textarea>
-    </section>
-  </main>
+    </footer>
+  </div>
 
   <script>
-    const apiKeyInput = document.getElementById('apiKey');
-    const modelSelect = document.getElementById('model');
-    const settingsPanel = document.getElementById('settingsPanel');
-    const toggleSettingsBtn = document.getElementById('toggleSettings');
-    const saveSettingsBtn = document.getElementById('saveSettings');
-    const inputText = document.getElementById('inputText');
-    const outputText = document.getElementById('outputText');
-    const pasteFixBtn = document.getElementById('pasteFixBtn');
-    const fixBtn = document.getElementById('fixBtn');
-    const copyAgainBtn = document.getElementById('copyAgainBtn');
-    const statusEl = document.getElementById('status');
+    const chatBox = document.getElementById('chatBox');
+    const emptyState = document.getElementById('emptyState');
+    const promptInput = document.getElementById('promptInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const settingsDrawer = document.getElementById('settingsDrawer');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const modelBadge = document.getElementById('modelBadge');
 
-    function setStatus(msg, type = '') {
-      statusEl.textContent = msg;
-      statusEl.className = 'status' + (type ? ' ' + type : '');
-    }
-
-    // Load saved settings
     apiKeyInput.value = localStorage.getItem('openai_api_key') || '';
     modelSelect.value = localStorage.getItem('openai_model') || 'gpt-4o-mini';
+    modelBadge.textContent = modelSelect.value;
     if (!apiKeyInput.value) {
-      settingsPanel.classList.remove('hidden');
+      settingsDrawer.classList.remove('hidden');
     }
 
-    toggleSettingsBtn.addEventListener('click', () => {
-      settingsPanel.classList.toggle('hidden');
+    settingsBtn.addEventListener('click', () => {
+      settingsDrawer.classList.toggle('hidden');
     });
 
     saveSettingsBtn.addEventListener('click', () => {
       localStorage.setItem('openai_api_key', apiKeyInput.value.trim());
       localStorage.setItem('openai_model', modelSelect.value);
-      settingsPanel.classList.add('hidden');
-      setStatus('Settings saved on this device.', 'ok');
+      modelBadge.textContent = modelSelect.value;
+      settingsDrawer.classList.add('hidden');
     });
 
-    async function copyToClipboard(text) {
+    clearBtn.addEventListener('click', () => {
+      chatBox.innerHTML = '';
+      chatBox.appendChild(emptyState);
+      emptyState.style.display = 'block';
+    });
+
+    function autoResize() {
+      promptInput.style.height = 'auto';
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 140) + 'px';
+    }
+    promptInput.addEventListener('input', autoResize);
+
+    async function tryCopy(text) {
       try {
         await navigator.clipboard.writeText(text);
         return true;
       } catch {
-        outputText.select();
-        return document.execCommand('copy');
+        return false;
       }
     }
 
-    async function fixGrammar(text) {
+    function appendMessage(text, role, copied = false) {
+      emptyState.style.display = 'none';
+      const el = document.createElement('div');
+      el.className = 'msg ' + role;
+      el.textContent = text;
+
+      if (role === 'bot') {
+        const footer = document.createElement('div');
+        footer.className = 'msg-footer';
+
+        const status = document.createElement('span');
+        status.className = copied ? 'copied-tag' : '';
+        status.textContent = copied ? '✓ Copied to clipboard' : 'Tap Copy to copy';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'copy-btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', async () => {
+          const ok = await tryCopy(text);
+          if (ok) {
+            status.className = 'copied-tag';
+            status.textContent = '✓ Copied to clipboard';
+          }
+        });
+
+        footer.appendChild(status);
+        footer.appendChild(copyBtn);
+        el.appendChild(footer);
+      }
+
+      chatBox.appendChild(el);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return el;
+    }
+
+    async function handleSend() {
+      const text = promptInput.value.trim();
+      if (!text) return;
+
       const apiKey = (apiKeyInput.value || localStorage.getItem('openai_api_key') || '').trim();
       const model = modelSelect.value || 'gpt-4o-mini';
 
       if (!apiKey) {
-        settingsPanel.classList.remove('hidden');
-        setStatus('Please enter your OpenAI API key in Settings.', 'err');
-        return;
-      }
-      if (!text.trim()) {
-        setStatus('Please enter or paste some text first.', 'err');
+        settingsDrawer.classList.remove('hidden');
+        appendMessage('Please enter your OpenAI API key in Settings above first.', 'error');
         return;
       }
 
-      fixBtn.disabled = true;
-      pasteFixBtn.disabled = true;
-      setStatus('Fixing grammar with ChatGPT...');
+      promptInput.value = '';
+      autoResize();
+      appendMessage(text, 'user');
+
+      sendBtn.disabled = true;
+      const typingEl = appendMessage('Fixing grammar...', 'bot');
+      typingEl.querySelector('.msg-footer')?.remove();
 
       try {
         const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -269,48 +410,24 @@
         }
 
         const corrected = (data.choices?.[0]?.message?.content || '').trim();
-        outputText.value = corrected;
-
-        const copied = await copyToClipboard(corrected);
-        setStatus(
-          copied ? 'Fixed & copied to clipboard!' : 'Fixed! Tap Copy if Safari blocked auto-copy.',
-          copied ? 'ok' : ''
-        );
+        typingEl.remove();
+        const copied = await tryCopy(corrected);
+        appendMessage(corrected, 'bot', copied);
       } catch (err) {
-        setStatus('Error: ' + err.message, 'err');
+        typingEl.remove();
+        appendMessage('Error: ' + err.message, 'error');
       } finally {
-        fixBtn.disabled = false;
-        pasteFixBtn.disabled = false;
+        sendBtn.disabled = false;
+        promptInput.focus();
       }
     }
 
-    fixBtn.addEventListener('click', () => fixGrammar(inputText.value));
-
-    inputText.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    sendBtn.addEventListener('click', handleSend);
+    promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        fixGrammar(inputText.value);
+        handleSend();
       }
-    });
-
-    pasteFixBtn.addEventListener('click', async () => {
-      try {
-        const clip = await navigator.clipboard.readText();
-        if (!clip.trim()) {
-          setStatus('Clipboard is empty.', 'err');
-          return;
-        }
-        inputText.value = clip;
-        await fixGrammar(clip);
-      } catch {
-        setStatus('Tap inside the box and paste manually (iOS blocked clipboard read).', 'err');
-      }
-    });
-
-    copyAgainBtn.addEventListener('click', async () => {
-      if (!outputText.value) return;
-      const ok = await copyToClipboard(outputText.value);
-      setStatus(ok ? 'Copied to clipboard!' : 'Could not copy automatically.', ok ? 'ok' : 'err');
     });
   </script>
 </body>
